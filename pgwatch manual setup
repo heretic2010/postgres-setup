@@ -1,0 +1,11 @@
+CREATE ROLE pgwatch2 WITH LOGIN PASSWORD 'secret';
+-- NB! For very important databases it might make sense to ensure that the user
+-- account used for monitoring can only open a limited number of connections (there are according checks in code also though)
+ALTER ROLE pgwatch2 CONNECTION LIMIT 3;
+GRANT pg_monitor TO pgwatch2;   -- system role available for v10+ servers to reduce superuser usage
+GRANT CONNECT ON DATABASE appdb TO pgwatch2;
+GRANT USAGE ON SCHEMA public TO pgwatch2; -- NB! pgwatch doesn't necessarily require using the public schema though!
+
+
+
+python3 web.py --datastore=postgres --pg-metric-store-conn-str="dbname=pgwatch2_metrics user=pgwatch2"

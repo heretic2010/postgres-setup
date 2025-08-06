@@ -1,0 +1,22 @@
+[Unit]
+Description=Pgwatch2 Gathering Daemon
+After=
+
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/pgwatch2-daemon -c /etc/pgwatch2/config/instances.yaml -m /etc/pgwatch2/metrics --datastore=postgres --pg-metric-store-conn-str=postgresql://{{ pgwatch2_db_user }}:{{ pgwatch2_db_pass }}@{{ pgwatch2_db_host }}:{{ pgwatch2_db_port }}/{{ pgwatch2_db_name }}
+Restart=on-failure
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+
+
+
+#/usr/bin/pgwatch2-daemon -c /etc/pgwatch2/config/instances.yaml -m /etc/pgwatch2/metrics --datastore=postgres --pg-metric-store-conn-str=postgresql://pgwatch2:xyz123@@192.168.0.7:5432/pgwatch2
+
+pgwatch2-daemon \
+  --host=192.168.0.7 --user=pgwatch2 --dbname=pgwatch2 \
+  --datastore=postgres --pg-metric-store-conn-str=postgresql://pgwatch2:secret@192.168.0.7:5432/pgwatch2 \
+  --verbose=info

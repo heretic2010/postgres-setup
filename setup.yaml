@@ -1,0 +1,6 @@
+- hosts: all
+  become: true
+  roles:
+  # - disks_setup
+  - connections.yml
+  - postgres_setup

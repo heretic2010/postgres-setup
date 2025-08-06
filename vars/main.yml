@@ -1,0 +1,17 @@
+---
+# vars file for postgres-setup
+postgres_admin_password: "admin124@"
+ro_password: "rouserpassword123@"
+rw_password: "rwuserpassword123@"
+postgresql_version: 16
+monitoring_password: "monitoring124@"
+database_name: "appdb"
+pgwatch2_db_user: "pgwatch2"
+pgwatch2_db_user_password: "secret"
+pgwatch2_db_host: "192.168.0.7"
+pgwatch2_instance_name: "pstgr_db1"
+pgwatch2_db_port: "5432"
+pgwatch2_db_pass: "xyz123@"
+pgwatch2_db_name: "pgwatch2"
+#psql -h 192.168.0.7 -U postgres 
+

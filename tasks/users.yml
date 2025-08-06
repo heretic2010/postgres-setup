@@ -1,0 +1,272 @@
+- name: смена пароля для пользователя postgres
+  become: yes
+  become_method: sudo
+  become_user: postgres
+  postgresql_user: 
+    db: postgres
+    name: postgres
+    password: "{{ postgres_admin_password }}"
+
+- name: Создание роли appdb_owner через peer-аутентификацию
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: appdb_owner
+    password: "{{ postgres_admin_password }}"
+    encrypted: yes
+    role_attr_flags: "NOINHERIT"
+    state: present
+
+- name: Create the database with specific parameters
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: appdb
+    owner: appdb_owner
+    encoding: UTF8
+    lc_collate: en_US.UTF-8
+    lc_ctype: en_US.UTF-8
+    template: template0
+    state: present
+    login_user: postgres
+    login_password: "{{ postgres_admin_password }}"
+# -- 3. Создание базовых ролей (NOLOGIN)
+- name: Создание ролей постгрес без логина
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ item }}"
+    password: "{{ postgres_admin_password }}"
+    encrypted: yes
+    role_attr_flags: "INHERIT,NOLOGIN"
+    state: present
+  loop:
+    - postgres_monitor
+    - postgres_rw
+    - postgres_ro
+    - postgres_migration
+
+# -- 4. Создание пользователей (LOGIN) и назначение членства
+- name: Создание ролей постгрес с логином
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ item }}"
+    password: "{{ postgres_admin_password }}"
+    encrypted: yes
+    role_attr_flags: "NOINHERIT"
+    state: present
+  loop:
+    - postgres_ro_user
+    - postgres_rw_user
+
+    
+- name: Grant role postgres_ro to postgres_ro_user
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_membership:
+    group: postgres_ro
+    target_roles:
+    - postgres_ro_user
+    state: present
+
+- name: Grant role postgres_rw to postgres_rw_user
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_membership:
+    group: postgres_rw
+    target_roles:
+    - postgres_rw_user
+    state: present
+# -- 5. Подключение к БД и настройка схемы
+
+- name: Change owner of public schema to appdb_owner
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_owner:
+    db: "{{ database_name }}"  
+    new_owner: "appdb_owner"
+    obj_type: "schema"
+    obj_name: "public"
+
+# - name: Create a new schema acme with a user bob who will own it
+#   become: yes
+#   become_user: postgres
+#   community.postgresql.postgresql_schema:
+#     name: "public"
+#     owner: "appdb_owner"
+
+
+# -- 6. Назначение прав для мониторинга
+
+
+- name: Создание роли appdb_owner через peer-аутентификацию
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: postgres_monitoring
+    password: "{{ postgres_admin_password }}"
+    encrypted: yes
+    role_attr_flags: "LOGIN"
+    state: present
+
+- name: Grant role postgres_monitor to postgres_monitoring
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_membership:
+    group: postgres_monitor
+    target_roles:
+    - postgres_monitoring
+    state: present
+
+- name: GRANT USAGE PRIVILEGES ON SCHEMA public to postgres_monitoring
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: "{{ database_name }}"
+    privs: USAGE
+    type: schema
+    objs: public
+    role: postgres_monitoring
+
+- name: Grant SELECT on all tables in public schema to postgres_monitoring
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: "{{ database_name }}"
+    type: table
+    objs: ALL_IN_SCHEMA
+    schema: public
+    roles: postgres_monitoring
+    privs: SELECT
+    state: present
+
+
+- name: ALTER DEFAULT PRIVILEGES ON DATABASE appdb TO postgres_monitoring, step 1
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: appdb
+    schema: public
+    objs: TABLES,SEQUENCES
+    privs: SELECT
+    type: default_privs
+    role: postgres_monitoring
+
+- name: ALTER DEFAULT PRIVILEGES ON DATABASE appdb TO postgres_monitoring, step 2
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: appdb
+    schema: public
+    objs: TYPES
+    privs: USAGE
+    type: default_privs
+    role: postgres_monitoring
+
+# -- 7. Назначение прав для postgres_ro
+- name: Grant role pg_read_all_stats to postgre_ro
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_membership:
+    group: pg_read_all_stats
+    target_roles:
+    - postgres_ro
+    state: present
+
+- name: GRANT CONNECT ON DATABASE appdb TO postgres_ro
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: postgres
+    privs: CONNECT
+    type: database
+    obj: appdb
+    role: postgres_ro
+- name: GRANT USAGE PRIVILEGES ON SCHEMA public to postgres_ro
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: "{{ database_name }}"
+    privs: USAGE
+    type: schema
+    objs: public
+    role: postgres_ro
+- name: SELECT ON ALL TABLES IN SCHEMA public 
+  become: yes
+  become_user: postgres
+  community.general.postgresql_privs:
+    db: appdb
+    state: absent
+    privs: SELECT
+    objs: ALL_IN_SCHEMA
+    role: postgres_ro
+
+- name: Grant TEMP privileges
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: appdb
+    type: database
+    roles: postgres_ro
+    privs: TEMPORARY
+    grant_option: no
+    state: present
+# -- 8. Назначение прав для pg_rw
+- name: GRANT CONNECT ON DATABASE appdb TO postgres_ro
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: postgres
+    privs: CONNECT
+    type: database
+    obj: appdb
+    role: postgres_rw
+
+- name: GRANT USAGE PRIVILEGES ON SCHEMA public to postgres_ro
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: "{{ database_name }}"
+    privs: USAGE
+    type: schema
+    objs: public
+    role: postgres_rw
+
+
+- name: Grant TEMP privileges
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: appdb
+    type: database
+    roles: postgres_rw
+    privs: TEMPORARY
+    grant_option: no
+    state: present
+
+
+
+- name: GRANT SELECT, INSERT, UPDATE, DELETE PRIVILEGES ON SCHEMA
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: appdb
+    state: present
+    privs: SELECT,INSERT,UPDATE,DELETE
+    type: table
+    objs: ALL_IN_SCHEMA
+    schema: public
+    roles: postgres_rw
+    grant_option: true
+
+- name: ALTER DEFAULT PRIVILEGES ON DATABASE appdb TO postgres_rw
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    login_db: appdb
+    objs: SEQUENCES
+    privs: SELECT,UPDATE
+    type: default_privs
+    role: postgres_rw
+

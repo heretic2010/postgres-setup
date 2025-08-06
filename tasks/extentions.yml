@@ -1,0 +1,31 @@
+# обьединить все команды в 1 
+
+- name: Execute psql command on remote host
+  become: yes
+  become_user: postgres
+  ansible.builtin.shell: |
+    psql -h 192.168.0.7 -U postgres -d "{{ db_name }}" -c "{{ psql_command }}"
+  vars:
+    db_name: "{{ database_name }}"
+    psql_command: "LOAD 'auto_explain';"
+  environment:
+    PGPASSWORD: "{{ postgres_admin_password }}"
+
+- name: Install PostgreSQL extensions
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_ext:
+    name: "{{ item }}"
+    db: appdb  # optional, defaults to current database
+    state: present
+    login_user: postgres
+    login_password: "{{ postgres_admin_password }}"
+  loop:
+     - pg_stat_statements
+     - pg_stat_kcache
+     - pg_qualstats
+     - pg_wait_sampling
+     - pg_stat_io
+  register: result
+- debug:
+        var: result

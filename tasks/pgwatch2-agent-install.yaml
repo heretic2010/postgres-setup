@@ -1,0 +1,46 @@
+---
+
+- name: Создание роли pgwatch2 через peer-аутентификацию
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{  pgwatch2_db_user }}"
+    password: "{{ pgwatch2_db_pass }}"
+    encrypted: yes
+    role_attr_flags: "LOGIN,CREATEDB,SUPERUSER"
+    state: present
+
+- name: Create the database with specific parameters
+  become: yes
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ pgwatch2_db_name }}"
+    owner: pgwatch2
+    encoding: UTF8
+    lc_collate: en_US.UTF-8
+    lc_ctype: en_US.UTF-8
+    template: template0
+    state: present
+    login_user: postgres
+    login_password: "{{ postgres_admin_password }}"
+    
+- name: Install pgwatch2
+  ansible.builtin.apt:
+    deb: "{{ pgwatch2_deb_url }}"
+
+- name: Copy pgwatch2 config
+  ansible.builtin.template:
+    src: instances.yml
+    dest: /etc/pgwatch2/config/instances.yaml
+    owner: root
+    group: root
+    mode: 0640
+
+- name: Deploy systemd unit
+  ansible.builtin.template:
+    src: pgwatch2.service
+    dest: /etc/systemd/system/pgwatch2.service
+    owner: root
+    group: root
+    mode: 0644
+  notify: restart pgwatch2

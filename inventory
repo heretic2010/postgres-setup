@@ -1,0 +1,2 @@
+[ALL]
+postgres01 asible_host=192.168.0.7 ansible_private_ssh_key='/home/dns2/.ssh/id_rsa'

@@ -1,0 +1,15 @@
+---
+# handlers file for postgres-setup
+
+- name: Restart PostgreSQL
+  become: yes
+  service:
+    name: postgresql
+    state: restarted
+    
+- name: restart pgwatch2
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: pgwatch2.service
+    enabled: true
+    state: restarted

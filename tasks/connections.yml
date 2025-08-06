@@ -1,0 +1,17 @@
+- name: Allow remote connections in pg_hba.conf
+  become: yes
+  lineinfile:
+    path: /etc/postgresql/16/main/pg_hba.conf
+    line: "host    all             all             0.0.0.0/0          md5"
+    insertafter: '# IPv4 local connections:'
+    state: present
+  notify: Restart PostgreSQL
+
+- name: Allow remote connections in postgres.conf
+  become: yes
+  lineinfile:
+    path: /etc/postgresql/16/main/postgresql.conf
+    line: "listen_addresses = '*'       # what IP address(es) to listen on;"
+    insertafter: ' # - Connection Settings -'
+    state: present
+  notify: Restart PostgreSQL

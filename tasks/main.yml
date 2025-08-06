@@ -1,0 +1,14 @@
+---
+- include_tasks: install_postgres.yml
+
+- include_tasks: users.yml
+
+# - include_tasks: pgwatch2-agent-install.yaml
+
+- include_tasks: connections.yml
+
+# - include_tasks: extentions.yml
+
+
+
+
